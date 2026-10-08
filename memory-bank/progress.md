@@ -2,50 +2,72 @@
 
 ## Statut Global
 
-## PR #30 reverted before release — 2026-10-08
+## PR #30 revert reconciliation — 2026-10-08
 
-- PR #30 (`6afbb35069eb7b057eda8391cec94d3435c556a2`) was merged to `main`
-  and intentionally reverted before release. It was never shipped; v1.3.0
-  remains the stable baseline and its installed service is unaffected.
-- The experiment showed promise in fixed-output HEADLESS testing: Monitor 0/1
-  placement and index wrapping worked. Cursor/Active remained best-effort under
-  GDK/Wayland.
-- The initial headless validation crashed the candidate at 03:13:45 CEST. A
-  follow-up reproduced SIGSEGV at 08:18:34 CEST (core PID 3926009; debug
-  candidate SHA-256
-  `7a49cb4eaa5fe717b9d820f948c80afef52b1f468176d7f1c54dd84903099bb1`). The
-  core reports SIGSEGV/SEGV_MAPERR at GTK4+0x4c2c46 through Wayland
-  `wl_closure_invoke`; GTK symbols were unavailable and no project Rust
-  callback appears on the fault stack. No OOM evidence was found.
-- Six DP-2-selected HEADLESS add/remove cycles (hidden and visible) survived;
-  the selected HEADLESS control survived four observed target reassignments.
-  These controls narrow but do not establish whether project monitor lifecycle
-  handling or upstream GTK/GDK/Wayland is responsible. The final triggering
-  operation was not isolated. No source fix, hotplug regression test,
-  performance measurement, or independent review was completed.
-- Issue #21 remains OPEN. Further remediation is deferred pending stronger
-  diagnostic evidence or demonstrated multi-monitor demand. No new tag,
-  release, or AUR publication was made.
+- PR #30 (`6afbb35069eb7b057eda8391cec94d3435c556a2`) was merged and then
+  normally reverted before release. It was never shipped; v1.3.0 remains the
+  stable baseline, issue #21 remains open, and further monitor work is deferred
+  pending stronger diagnostic evidence or demonstrated multi-monitor demand.
+- The pre-release experiment showed promise for fixed Monitor 0/1 HEADLESS
+  placement, index wrapping, strict invalid rejection, live fixed settings, and
+  hide/show. Cursor/Active remained best-effort under GDK/Wayland. The initial
+  add/use/remove/recreate validation crashed at 03:13:45 CEST; this historical
+  first crash remains recorded below.
+- Follow-up inspection confirmed GTK/GDK work is dispatched on GTK's GLib main
+  context; no GTK object crosses socket worker threads. A crash reproduced at
+  08:18:34 CEST (core PID 3926009; debug candidate SHA-256
+  `7a49cb4eaa5fe717b9d820f948c80afef52b1f468176d7f1c54dd84903099bb1`),
+  SIGSEGV/SEGV_MAPERR at GTK4+0x4c2c46 during Wayland `wl_closure_invoke`.
+  GTK symbols were unavailable; no project Rust callback appears on the fault
+  stack. No OOM evidence was found.
+- Six DP-2-selected HEADLESS cycles (hidden and visible) survived; selected
+  HEADLESS survived four observed reassignments. The final trigger and invalid
+  object remain unidentified. These controls do not prove whether project
+  lifecycle handling or upstream GTK/GDK/Wayland owns the bug. No source fix,
+  regression test, performance measurement, or independent review was made.
 - Temporary outputs, candidate units, sockets, and configs were removed. The
-  installed v1.3.0 service remains active (PID 3640956, `NRestarts=0`) with
-  unchanged binary hash; workspace 4 and cursor 217,955 were restored.
-  Installer `status` and `doctor` passed. See architecture notes below.
+  installed v1.3.0 service remains active (PID 3640956, NRestarts=0) with
+  unchanged hash; installer status/doctor passed. No release or tag was made.
 
-## Earlier multi-output validation — 2026-10-08
+## Earlier headless monitor validation — 2026-10-08
 
-- Source was reconciled at `6afbb35069eb7b057eda8391cec94d3435c556a2`.
+- The original source was at `6afbb35069eb7b057eda8391cec94d3435c556a2`.
   Fixed Monitor 0/1 placement, index wrapping, strict invalid rejection, live
-  fixed-monitor settings, mode changes, and hide/show passed on a disposable
-  Hyprland HEADLESS output.
-- Cursor movement could be controlled through Hyprland Lua, but GDK cursor
-  monitor resolution was unreliable over unrelated application surfaces,
-  consistent with the Wayland best-effort limitation.
-- During add/use/remove/recreate testing, the candidate process SIGSEGV'd at
-  03:13:45 CEST in GTK4 via libffi during Wayland display dispatch. The exact
-  phase/root cause was unknown; no OOM was observed. This historical first
-  crash remains recorded even though PR #30 was never released.
-- Issue #21 remains open; do not recommend a monitor-remediation release until
-  the crash cause is established and a fix passes repeated runtime validation.
+  fixed settings, mode changes, and hide/show worked on a disposable Hyprland
+  HEADLESS output. Cursor movement was controllable, but GDK cursor resolution
+  remained unreliable over unrelated application surfaces.
+- The first add/use/remove/recreate test crashed at 03:13:45 CEST in GTK4 via
+  libffi during Wayland dispatch. This is a historical pre-release event; PR
+  #30 was never shipped. Root cause remains unresolved as detailed above.
+
+## Earlier headless monitor validation — 2026-10-08
+
+- Reconciled PR #30 at `6afbb35069eb7b057eda8391cec94d3435c556a2` and inspected
+  monitor selection, GDK topology callbacks, GTK main-context dispatch, the
+  tracking timer, runtime Config ownership, and shutdown cleanup. GTK work is
+  main-context confined; no GTK object crosses the socket worker threads.
+- Candidate cores at 03:13:45 and 08:18:34 CEST both show SIGSEGV/SEGV_MAPERR
+  in GTK4+0x4c2c46 during Wayland `wl_closure_invoke` dispatch. The 08:18 debug
+  candidate was SHA-256
+  `7a49cb4eaa5fe717b9d820f948c80afef52b1f468176d7f1c54dd84903099bb1`; GTK
+  symbols were unavailable, and no project Rust callback appears on the fault
+  stack. OOM was not indicated.
+- The shortest observed reproducer used the debug overlay, synthetic speaking
+  snapshot, selected HEADLESS output, and rapid output remove/recreate; one
+  reproduction crashed after several monitor moves, but the final trigger step
+  was not isolated. DP-2 selection survived six topology cycles (hidden and
+  visible); selected HEADLESS survived four observed reassignment moves.
+- These controls narrow but do not prove the cause. Whether the project retains
+  or passes a stale GdkMonitor, or GTK/GDK/Wayland/compositor invalidates a
+  callback object, remains unresolved. No speculative source change, test,
+  release, PR, independent review, or performance claim was made. Issue #21
+  remains open; do not release v1.3.1.
+- Temporary HEADLESS outputs, candidate units, sockets, and configs were
+  removed. Installed v1.3.0 remains active (PID 3640956, NRestarts=0) with
+  unchanged SHA-256
+  `8b2e697ccb3dc214ef4141d843423e92294ae10af4d4e54d51f0690c72d97`; installer
+  status/doctor passed, DP-2 remains the only output, and workspace 4/cursor
+  217,955 were restored.
 
 ## Réparation Vencord sur la machine locale — 2026-10-06
 
@@ -819,6 +841,24 @@ No product or code change.
   Discover (Python/GTK3, X11 + wlroots), DiscordOverlayLinux (Python/Qt, X11)
   pulled from their own READMEs/metadata — no unverifiable feature claims.
 - Added a `Downloads` shields badge; social preview image is still unset.
+
+## Monitor selection experiment — merged PR #26, PR #30 reverted pre-release
+
+- The issue #21 monitor-selection experiment remains in historical Git commits,
+  but PR #30's runtime tracking/remediation was reverted before release after
+  GTK/Wayland hotplug SIGSEGVs. It was never shipped; v1.3.0 remains stable.
+- Fixed-output HEADLESS selection worked in the pre-release experiment.
+  Cursor/Active are best-effort and hotplug cause remains unresolved. Further
+  monitor work is deferred pending stronger diagnostics or actual demand.
+  See the investigation and revert reconciliation entries above.
+- Earlier work found the incoming settings handler read the immutable startup
+  `Arc<Config>` after the UI updated only its private clone; that caused the
+  startup selection to be reapplied. The experiment attempted to use UI runtime
+  config, add a 350 ms cursor tracker, deduplicate moves, re-resolve on topology
+  changes, and harden parsing; this code is no longer current source.
+- The local compositor exposes one output (`DP-2`); physical multi-monitor
+  acceptance is unavailable. The headless results are preserved as historical
+  pre-release evidence, not as current supported behavior.
 - Fixed stale content: plugin settings table now documents `monitor`
   (missing after #26), project-structure root renamed to
   `discord-voice-overlay/`, multi-monitor compositor note now says
