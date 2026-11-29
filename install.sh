@@ -557,7 +557,7 @@ package_owns() {
     local path="$1" package="$2" owner
     [[ -n "$SYSTEM_ROOT" ]] && return 0
     command -v pacman >/dev/null 2>&1 || return 0
-    owner=$(pacman -Qo -- "$path" 2>/dev/null || true)
+    owner=$(LC_ALL=C pacman -Qo -- "$path" 2>/dev/null || true)
     [[ "$owner" == *" is owned by $package "* ]]
 }
 
